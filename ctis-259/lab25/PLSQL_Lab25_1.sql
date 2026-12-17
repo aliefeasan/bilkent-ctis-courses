@@ -1,0 +1,45 @@
+SELECT * FROM CUST;
+SELECT * FROM PRODUCT;
+
+CREATE OR REPLACE VIEW find_total
+AS      
+    SELECT C.CID,C.CUSTNAME,C.CUSTSURNAME,nvl(sum(QUANTITY),0) AS NofItemBought
+    FROM CUST C LEFT OUTER JOIN RECEIPT R ON(C.CID=R.CID) 
+    LEFT OUTER JOIN RECEIPT_DETAILS RD ON(R.RID=RD.RID)
+    GROUP BY(C.CID,C.CUSTNAME,C.CUSTSURNAME)
+    ORDER BY (C.CID) ASC;
+    
+    
+SELECT * FROM find_total;
+
+CREATE OR REPLACE FUNCTION FIND_TOTAL_SALES(IN_YEAR IN NUMBER)
+RETURN NUMBER
+IS
+    total NUMBER := 0;
+    CURSOR RECEIPT_CUR IS
+        SELECT to_char(RDATE,'YY') AS YEAR,nvl(SUM(TOTAL),0) as TOTAL_SALES
+        FROM RECEIPT R
+        WHERE EXTRACT(YEAR FROM RDATE) = IN_YEAR
+        GROUP BY(to_char(RDATE,'YY'));
+BEGIN
+    FOR rcp IN RECEIPT_CUR LOOP
+        total := total+rcp.TOTAL_SALES;
+    END LOOP;
+    
+    RETURN total;
+END;
+/
+SET SERVEROUTPUT ON;
+
+ACCEPT v_year NUMBER PROMPT 'Enter year: '
+DECLARE
+    totalSale NUMBER;
+BEGIN
+    totalSale := find_total(&v_year);
+IF totalSale != 0 THEN
+        DBMS_OUTPUT.PUT_LINE('Sales in ' || &v_year || ': ' || totalSale);
+    ELSE
+        DBMS_OUTPUT.PUT_LINE('No sales in year: ' || &v_year);
+    END IF;
+END;
+/
